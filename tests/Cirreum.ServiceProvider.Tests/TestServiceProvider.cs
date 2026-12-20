@@ -27,7 +27,7 @@ internal sealed class TestServiceProviderRegistrar : ServiceProviderRegistrar<Te
 
 	public override string ProviderName => "TestService";
 
-	public override string[] ActivitySourceNames => [];
+	public override string[] ActivitySourceNames => ["TestService"];
 
 	protected override void AddServiceProviderInstance(
 		IServiceCollection services,

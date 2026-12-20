@@ -21,6 +21,9 @@ public class ServiceProviderHealthCheckOptions {
 	/// Gets or sets the cache duration for health check results.
 	/// Default is 60 seconds. Set to null to disable caching.
 	/// </summary>
+	/// <remarks>
+	/// In configuration, write the duration as <c>"00:05:00"</c>. A plain number is read as days.
+	/// </remarks>
 	public virtual TimeSpan? CachedResultTimeout { get; set; } = TimeSpan.FromSeconds(60);
 
 	/// <summary>
@@ -31,8 +34,11 @@ public class ServiceProviderHealthCheckOptions {
 
 	/// <summary>
 	/// Gets or sets the timeout for the health check execution.
-	/// If not set (default), the system-wide timeout will be used.
+	/// If not set (default), the health check has no timeout.
 	/// </summary>
+	/// <remarks>
+	/// In configuration, write the duration as <c>"00:00:05"</c>. A plain number is read as days.
+	/// </remarks>
 	public TimeSpan? Timeout { get; set; } = default;
 
 }

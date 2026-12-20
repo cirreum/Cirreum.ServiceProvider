@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `HealthChecks` set to `true` without `HealthOptions` registers a health check with the default options.
+  Nothing was registered for providers that have no default options of their own.
+- A blank entry in `ConnectionStrings` no longer hides the `ConnectionString` of the instance. When both are
+  blank, the error names the instance.
+- Instances whose keys have the same kebab-case form, such as `mainDb` and `main-db`, each get a health check.
+  The second one had none; its name now ends in `-2`.
+- The documentation:
+  - the configuration sample in the README had no `Name`, and the registration sample did not register anything;
+  - a duration written as a plain number is read as days;
+  - a health check without `Timeout` has no timeout.
+
 ## [1.1.6] - 2026-12-14
 
 ### Updated

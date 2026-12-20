@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
+using OpenTelemetry.Trace;
 
 /// <summary>
 /// Unit tests for the service provider registrar's collection-scoped registration
@@ -95,6 +96,118 @@ public class ServiceProviderRegistrarTests {
 
 		HealthCheckConfigureDescriptors(services).Should().Be(afterFirst);
 	}
+
+	[Fact]
+	public void RegisterInstance_HealthChecksWithoutOptions_RegistersWithDefaults() {
+		var services = new ServiceCollection();
+		var settings = CreateInstance("one", "cs-1");
+		settings.HealthChecks = true;
+
+		new TestServiceProviderRegistrar().RegisterInstance("alpha", settings, services, EmptyConfiguration);
+
+		var registration = HealthCheckRegistrations(services).Should().ContainSingle().Subject;
+		registration.Tags.Should().BeEquivalentTo("none", "testservice");
+		registration.FailureStatus.Should().Be(HealthStatus.Unhealthy);
+		settings.HealthOptions.Should().NotBeNull();
+	}
+
+	[Fact]
+	public void RegisterInstance_HealthChecksOff_RegistersNone() {
+		var services = new ServiceCollection();
+		var settings = CreateInstance("one", "cs-1");
+		settings.HealthOptions = new();
+
+		new TestServiceProviderRegistrar().RegisterInstance("alpha", settings, services, EmptyConfiguration);
+
+		HasHealthCheckRegistration(services).Should().BeFalse();
+	}
+
+	[Fact]
+	public void RegisterInstance_HealthOptions_ReachTheRegistration() {
+		var services = new ServiceCollection();
+		var settings = CreateInstance("one", "cs-1", healthChecks: true);
+		settings.HealthOptions!.IncludeInReadinessCheck = true;
+		settings.HealthOptions.FailureStatus = HealthStatus.Degraded;
+		settings.HealthOptions.Timeout = TimeSpan.FromSeconds(5);
+
+		new TestServiceProviderRegistrar().RegisterInstance("alpha", settings, services, EmptyConfiguration);
+
+		var registration = HealthCheckRegistrations(services).Should().ContainSingle().Subject;
+		registration.Name.Should().Be("cirreum.none.test-service:alpha");
+		registration.Tags.Should().Contain(ServiceProviderHealthCheckOptions.ReadinessTag);
+		registration.FailureStatus.Should().Be(HealthStatus.Degraded);
+		registration.Timeout.Should().Be(TimeSpan.FromSeconds(5));
+	}
+
+	[Theory]
+	[InlineData("mainDb", "main-db")]
+	[InlineData("main-db", "mainDb")]
+	public void RegisterInstance_KeysWithTheSameHealthCheckName_EachGetAHealthCheck(string first, string second) {
+		var services = new ServiceCollection();
+		var registrar = new TestServiceProviderRegistrar();
+
+		registrar.RegisterInstance(first, CreateInstance("one", "cs-1", healthChecks: true), services, EmptyConfiguration);
+		registrar.RegisterInstance(second, CreateInstance("two", "cs-2", healthChecks: true), services, EmptyConfiguration);
+
+		HealthCheckRegistrations(services).Select(r => r.Name)
+			.Should().Equal("cirreum.none.test-service:main-db", "cirreum.none.test-service:main-db-2");
+	}
+
+	[Theory]
+	[InlineData("")]
+	[InlineData("   ")]
+	public void RegisterInstance_BlankConnectionStringEntry_UsesTheInstanceValue(string entry) {
+		var settings = CreateInstance("one", "cs-1");
+
+		new TestServiceProviderRegistrar()
+			.RegisterInstance("alpha", settings, new ServiceCollection(), ConnectionStrings("one", entry));
+
+		settings.ConnectionString.Should().Be("cs-1");
+	}
+
+	[Fact]
+	public void RegisterInstance_ConnectionStringEntry_WinsOverTheInstanceValue() {
+		var settings = CreateInstance("one", "cs-1");
+
+		new TestServiceProviderRegistrar()
+			.RegisterInstance("alpha", settings, new ServiceCollection(), ConnectionStrings("one", "from-vault"));
+
+		settings.ConnectionString.Should().Be("from-vault");
+	}
+
+	[Theory]
+	[InlineData(null)]
+	[InlineData("")]
+	public void RegisterInstance_NoConnectionString_NamesTheInstance(string? entry) {
+		var act = () => new TestServiceProviderRegistrar()
+			.RegisterInstance("alpha", CreateInstance("one", ""), new ServiceCollection(), ConnectionStrings("one", entry));
+
+		act.Should().Throw<InvalidOperationException>().WithMessage("*ConnectionString*alpha*");
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void Register_AddsTracingOnlyWhenEnabled(bool tracing) {
+		var services = new ServiceCollection();
+		var settings = new TestProviderSettings {
+			Tracing = tracing,
+			Instances = { ["alpha"] = CreateInstance("one", "cs-1") },
+		};
+
+		new TestServiceProviderRegistrar().Register(settings, services, EmptyConfiguration);
+
+		services.Any(d => d.ServiceType == typeof(TracerProvider)).Should().Be(tracing);
+	}
+
+	private static IConfiguration ConnectionStrings(string name, string? value) {
+		var configuration = new ConfigurationManager();
+		configuration[$"ConnectionStrings:{name}"] = value;
+		return configuration;
+	}
+
+	private static ICollection<HealthCheckRegistration> HealthCheckRegistrations(IServiceCollection services) =>
+		services.BuildServiceProvider().GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value.Registrations;
 
 	private static HealthCheckRegistration CreateHealthCheckRegistration(string name) => new(
 		name,

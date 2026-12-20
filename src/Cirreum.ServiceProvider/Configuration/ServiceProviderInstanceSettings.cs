@@ -80,7 +80,9 @@ public abstract class ServiceProviderInstanceSettings<THealthOptions>
 	where THealthOptions : ServiceProviderHealthCheckOptions {
 
 	/// <summary>
-	/// The base/default options for the health check.
+	/// The base/default options for the health check. When <see langword="null"/> and
+	/// <see cref="ServiceProviderInstanceSettings.HealthChecks"/> is <see langword="true"/>, the default
+	/// options are used.
 	/// </summary>
 	public abstract THealthOptions? HealthOptions { get; set; }
 

@@ -44,7 +44,8 @@ Configuration hierarchy providing:
 ```json
 "Instances": {
   "default": {
-    "ConnectionString": "<connection string or endpoint uri>",
+    "Name": "<name of the entry in ConnectionStrings>",
+    "ConnectionString": "<connection string or endpoint uri, when ConnectionStrings has no such entry>",
     "Identifier": "<optional provider-interpreted id>",
     "Credential": { "Mode": "ManagedIdentity", "IdentityId": "<platform identity id>" }
   }
@@ -58,6 +59,17 @@ Configuration hierarchy providing:
 - Custom failure status and timeout configuration
 - Automatic registration with .NET health check system
 
+```json
+"HealthChecks": true,
+"HealthOptions": {
+  "IncludeInReadinessCheck": true,
+  "CachedResultTimeout": "00:01:00",
+  "Timeout": "00:00:05"
+}
+```
+
+`HealthOptions` is optional. Write durations as `hh:mm:ss`: a plain number is read as **days**, so `60` keeps a result for 60 days. `0` or `null` turns caching off.
+
 ## Quick Start
 
 ```csharp
@@ -65,7 +77,7 @@ Configuration hierarchy providing:
 public class MyServiceProviderRegistrar 
     : ServiceProviderRegistrar<MySettings, MyInstanceSettings, MyHealthOptions>
 {
-    public override ProviderType ProviderType => ProviderType.Custom;
+    public override ProviderType ProviderType => ProviderType.Persistence;
     public override string ProviderName => "MyService";
     public override string[] ActivitySourceNames => ["MyService.Activities"];
     
@@ -76,7 +88,7 @@ public class MyServiceProviderRegistrar
     {
         // Register your service implementation
         services.AddKeyedSingleton<IMyService>(serviceKey, 
-            sp => new MyService(settings.ConnectionString));
+            (sp, key) => new MyService(settings.ConnectionString!));
     }
     
     protected override IServiceProviderHealthCheck<MyHealthOptions> CreateHealthCheck(
@@ -89,8 +101,10 @@ public class MyServiceProviderRegistrar
 }
 
 // Configure and register
-services.Configure<MySettings>(configuration.GetSection("MyService"));
-services.AddSingleton<IProviderRegistrar<MySettings, MyInstanceSettings>, MyServiceProviderRegistrar>();
+var settings = configuration.GetSection("MyService").Get<MySettings>();
+if (settings is not null) {
+    new MyServiceProviderRegistrar().Register(settings, services, configuration);
+}
 ```
 
 ## Contribution Guidelines

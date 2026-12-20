@@ -136,7 +136,8 @@ public abstract class ServiceProviderRegistrar<TSettings, TInstanceSettings, THe
 		}
 
 		// Get and/or parse connection string
-		if (configuration.GetConnectionString(settings.Name) is string configConnectionString) {
+		if (configuration.GetConnectionString(settings.Name) is string configConnectionString
+			&& !string.IsNullOrWhiteSpace(configConnectionString)) {
 			// Assumes the value is in Azure KeyVault or in the ConnectionStrings section
 			settings.ParseConnectionString(configConnectionString);
 		} else if (!string.IsNullOrWhiteSpace(settings.ConnectionString)) {
@@ -156,7 +157,9 @@ public abstract class ServiceProviderRegistrar<TSettings, TInstanceSettings, THe
 		this.AddServiceProviderInstance(services, key, settings);
 
 		// Register health check if enabled
-		if (settings.HealthChecks && settings.HealthOptions is not null) {
+		if (settings.HealthChecks) {
+
+			settings.HealthOptions ??= new THealthOptions();
 
 			var healthTags = new List<string> {
 				$"{this.ProviderType}".ToLowerInvariant(),
@@ -171,7 +174,7 @@ public abstract class ServiceProviderRegistrar<TSettings, TInstanceSettings, THe
 				hcTimeout = settings.HealthOptions.Timeout;
 			}
 			this.TryAddHealthCheck(services, new HealthCheckRegistration(
-				$"{providerRegistrationKey.ToKebabCase()}",
+				GetHealthCheckName(services, providerRegistrationKey.ToKebabCase()),
 				sp => this.CreateHealthCheck(sp, key, settings),
 				failureStatus: settings.HealthOptions.FailureStatus,
 				tags: healthTags,
@@ -233,18 +236,33 @@ public abstract class ServiceProviderRegistrar<TSettings, TInstanceSettings, THe
 		TInstanceSettings settings);
 
 
+	// Two instance keys can have the same kebab-case form ("mainDb" and "main-db"). Each needs a check.
+	private static string GetHealthCheckName(IServiceCollection services, string name) {
+		var unique = name;
+		for (var i = 2; IsHealthCheckRegistered(services, unique); i++) {
+			unique = $"{name}-{i}";
+		}
+		return unique;
+	}
+
+	private static string GetHealthCheckKey(string name) => $"Cirreum.ServiceProvider.HealthChecks::{name}";
+
+	private static bool IsHealthCheckRegistered(IServiceCollection services, string name) {
+		var healthCheckKey = GetHealthCheckKey(name);
+		return services.Any(d => d.ImplementationInstance is ProcessedRegistrationKey processed
+			&& processed.Value == healthCheckKey);
+	}
+
 	private static void TryAddHealthCheck(
 		IServiceCollection services,
 		string name,
 		Action<IHealthChecksBuilder> addHealthCheck) {
 		// Dedup is per service collection — a second host composed in the same process
 		// must register its own health checks rather than silently inheriting none.
-		var healthCheckKey = $"Cirreum.ServiceProvider.HealthChecks::{name}";
-		if (services.Any(d => d.ImplementationInstance is ProcessedRegistrationKey processed
-			&& processed.Value == healthCheckKey)) {
+		if (IsHealthCheckRegistered(services, name)) {
 			return;
 		}
-		services.AddSingleton(new ProcessedRegistrationKey(healthCheckKey));
+		services.AddSingleton(new ProcessedRegistrationKey(GetHealthCheckKey(name)));
 		addHealthCheck(services.AddHealthChecks());
 	}
 
