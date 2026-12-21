@@ -1,11 +1,11 @@
-﻿namespace System;
+﻿namespace Cirreum.ServiceProvider;
 
 using System.Text.RegularExpressions;
 
 /// <summary>
 /// Convenience helpers related to strings.
 /// </summary>
-public static partial class StringExtensions {
+internal static partial class StringExtensions {
 
 	/// <summary>
 	/// Converts the specified input string to kebab-case.

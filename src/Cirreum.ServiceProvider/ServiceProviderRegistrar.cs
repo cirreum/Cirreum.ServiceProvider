@@ -147,6 +147,12 @@ public abstract class ServiceProviderRegistrar<TSettings, TInstanceSettings, THe
 			throw new InvalidOperationException($"Missing required Instance ConnectionString for service '{key}'");
 		}
 
+		// Validate health check durations
+		if (settings.HealthChecks) {
+			settings.HealthOptions ??= new THealthOptions();
+			settings.HealthOptions.ValidateDurations(key);
+		}
+
 		// Validate ConnectionString regardless of provider specific validation
 		settings.ValidateConnectionString(services, this.ProviderType, this.ProviderName);
 
@@ -157,9 +163,7 @@ public abstract class ServiceProviderRegistrar<TSettings, TInstanceSettings, THe
 		this.AddServiceProviderInstance(services, key, settings);
 
 		// Register health check if enabled
-		if (settings.HealthChecks) {
-
-			settings.HealthOptions ??= new THealthOptions();
+		if (settings.HealthChecks && settings.HealthOptions is not null) {
 
 			var healthTags = new List<string> {
 				$"{this.ProviderType}".ToLowerInvariant(),

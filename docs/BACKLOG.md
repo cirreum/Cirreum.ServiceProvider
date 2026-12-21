@@ -33,29 +33,3 @@ upgrade, a coordinated multi-repo rollout).
   filed only at the top surfaces after every rung it depends on has already shipped.
 
 ## Queued
-
-### Refuse a health check duration of a day or more
-
-- **SemVer:** Major
-- **Trigger:** the .NET 11 branch (2.0). Decided on 2026-12-20.
-- **Noted:** 2026-12-20
-
-`CachedResultTimeout` and `Timeout` read a plain number as days, so `300` keeps a result for 300 days. Refuse a day or
-more at startup, name the instance, and show the right form.
-
-### Make `ToKebabCase` internal
-
-- **SemVer:** Major
-- **Trigger:** the .NET 11 branch (2.0). Decided on 2026-12-20.
-- **Noted:** 2026-12-20
-
-The extension is in the `System` namespace, so it shows on every string of every application. Only this package uses it.
-
-### Remove the unused package references
-
-- **SemVer:** Major
-- **Trigger:** the .NET 11 branch (2.0). Decided on 2026-12-20.
-- **Noted:** 2026-12-20
-
-`Microsoft.Extensions.Caching.Memory` and `Microsoft.Extensions.Logging.Configuration` are not used here. Packages that
-need them reference them directly.

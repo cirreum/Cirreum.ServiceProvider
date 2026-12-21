@@ -200,6 +200,51 @@ public class ServiceProviderRegistrarTests {
 		services.Any(d => d.ServiceType == typeof(TracerProvider)).Should().Be(tracing);
 	}
 
+	[Theory]
+	[InlineData("CachedResultTimeout", "300")]
+	[InlineData("CachedResultTimeout", "1")]
+	[InlineData("Timeout", "5")]
+	public void Register_HealthCheckDurationAsPlainNumber_IsRefused(string name, string value) {
+		var services = new ServiceCollection();
+
+		var act = () => new TestServiceProviderRegistrar()
+			.Register(BindHealthOption(name, value), services, EmptyConfiguration);
+
+		act.Should().Throw<InvalidOperationException>().WithMessage($"*'{name}'*'alpha'*00:01:00*");
+		HasHealthCheckRegistration(services).Should().BeFalse();
+	}
+
+	[Theory]
+	[InlineData("CachedResultTimeout", "0")]
+	[InlineData("CachedResultTimeout", null)]
+	[InlineData("CachedResultTimeout", "23:59:59")]
+	[InlineData("Timeout", "00:00:05")]
+	public void Register_HealthCheckDurationUnderADay_IsAccepted(string name, string? value) {
+		var services = new ServiceCollection();
+
+		new TestServiceProviderRegistrar().Register(BindHealthOption(name, value), services, EmptyConfiguration);
+
+		HasHealthCheckRegistration(services).Should().BeTrue();
+	}
+
+	[Fact]
+	public void Register_HealthChecksOff_DurationsAreNotValidated() {
+		var act = () => new TestServiceProviderRegistrar()
+			.Register(BindHealthOption("Timeout", "5", healthChecks: false), new ServiceCollection(), EmptyConfiguration);
+
+		act.Should().NotThrow();
+	}
+
+	private static TestProviderSettings BindHealthOption(string name, string? value, bool healthChecks = true) {
+		var configuration = new ConfigurationBuilder().AddInMemoryCollection([
+			new("Instances:alpha:Name", "one"),
+			new("Instances:alpha:ConnectionString", "cs-1"),
+			new("Instances:alpha:HealthChecks", healthChecks.ToString()),
+			new($"Instances:alpha:HealthOptions:{name}", value),
+		]).Build();
+		return configuration.Get<TestProviderSettings>()!;
+	}
+
 	private static IConfiguration ConnectionStrings(string name, string? value) {
 		var configuration = new ConfigurationManager();
 		configuration[$"ConnectionStrings:{name}"] = value;

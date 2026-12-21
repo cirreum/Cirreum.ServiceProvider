@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking
+
+- Targets `net11.0` only. `net10.0` applications stay on 1.x. See [MIGRATION-v2.md](MIGRATION-v2.md).
+- A health check `CachedResultTimeout` or `Timeout` of a day or more is refused when the instance is registered. A
+  plain number in the configuration is read as days, so `300` kept a result for 300 days.
+- `ToKebabCase` is internal. It was an extension in the `System` namespace, so it showed on every string.
+- No longer references `Microsoft.Extensions.Caching.Memory` and `Microsoft.Extensions.Logging.Configuration`, which it
+  does not use.
+
+### Changed
+
+- References `Cirreum.Providers` 2.0.0-preview.1.
+
 ## [1.1.7] - 2026-12-20
 
 ### Fixed
